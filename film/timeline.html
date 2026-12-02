@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:#0d0b14}canvas{display:block}iframe{position:absolute;left:-3000px;top:0;width:1080px;height:1600px;border:0}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<iframe id="g" src="../game.html"></iframe>
+<script src="run.js"></script>
+<script>
+// One frame per call: render(t) draws the whole 1080x1920 frame for second t.
+// The game footage is the real game.html, driven by its own window.sim(t) autoplay.
+const c = document.getElementById('c');
+const x = c.getContext('2d');
+const frame = document.getElementById('g');
+const MONO = 'Consolas, "JetBrains Mono", monospace';
+const SANS = '"Segoe UI Black", "Segoe UI", Arial, sans-serif';
+const MAGENTA = '#ff2d9b', INK = '#0d0b14', PAPER = '#ffffff', LIME = '#b6ff3b', DIM = '#8d88a8';
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => 1 - Math.pow(1 - clamp(v), 3);
+
+function text(s, px, y, size, color, font = SANS, align = 'center', weight = 900) {
+  x.font = `${weight} ${size}px ${font}`;
+  x.fillStyle = color;
+  x.textAlign = align;
+  x.textBaseline = 'middle';
+  x.fillText(s, px, y);
+}
+
+function wrap(s, maxChars) {
+  const out = [''];
+  for (const w of s.split(' ')) {
+    const last = out[out.length - 1];
+    if (last && (last + ' ' + w).length > maxChars) out.push(w);
+    else out[out.length - 1] = last ? last + ' ' + w : w;
+  }
+  return out;
+}
+
+function box(bx, by, bw, bh, r, fill) {
+  x.beginPath();
+  x.roundRect(bx, by, bw, bh, r);
+  x.fillStyle = fill;
+  x.fill();
+}
+
+function game(simT, dx, dy, dw) {
+  const w = frame.contentWindow;
+  w.sim(Math.max(0, Math.min(14, simT)));
+  const src = w.document.querySelector('canvas');
+  x.drawImage(src, dx, dy, dw, dw * src.height / src.width);
+}
+
+function banner(top, bottom, a = 1) {
+  x.globalAlpha = a;
+  box(40, 36, 1000, 190, 36, MAGENTA);
+  text(top, 540, 96, 62, PAPER);
+  text(bottom, 540, 174, 44, INK);
+  x.globalAlpha = 1;
+}
+
+function hook(t) {
+  game(5 + t, 0, 260, 1080);
+  x.fillStyle = 'rgba(13,11,20,0.62)';
+  x.fillRect(0, 0, 1080, 1920);
+  const k = ease(t / 0.35);
+  x.save();
+  x.translate(540, 900);
+  x.scale(0.8 + 0.2 * k, 0.8 + 0.2 * k);
+  text('ONE PROMPT.', 0, -200, 132, PAPER);
+  text('AN AI AGENT.', 0, -20, 132, MAGENTA);
+  text('A WHOLE GAME.', 0, 160, 124, LIME);
+  x.restore();
+  text('watch it happen', 540, 1320, 52, PAPER, SANS, 'center', 600);
+}
+
+function prompt(t) {
+  x.fillStyle = INK;
+  x.fillRect(0, 0, 1080, 1920);
+  banner('THE PROMPT', 'this is the whole thing');
+  box(50, 300, 980, 1400, 36, '#191529');
+  const typed = RUN.prompt.slice(0, Math.floor(RUN.prompt.length * clamp(t / 3.6)));
+  const lines = wrap(typed, 33);
+  lines.forEach((l, i) => text(l, 110, 400 + i * 82, 49, PAPER, MONO, 'left', 400));
+  const last = lines[lines.length - 1];
+  x.font = `400 49px ${MONO}`;
+  if (Math.floor(t * 3) % 2 === 0 || t < 3.6) {
+    x.fillStyle = MAGENTA;
+    x.fillRect(114 + x.measureText(last).width, 372 + (lines.length - 1) * 82, 24, 56);
+  }
+  if (t > 3.8) {
+    box(330, 1740, 420, 110, 55, LIME);
+    text('ENTER ⏎', 540, 1797, 54, INK);
+  }
+}
+
+function working(t) {
+  x.fillStyle = INK;
+  x.fillRect(0, 0, 1080, 1920);
+  banner('THE AGENT AT WORK', `real run · ${RUN.minutes} · sped up`);
+  box(50, 270, 980, 1560, 36, '#14111f');
+  const shown = RUN.steps.length * clamp(t / 4.2);
+  const n = Math.ceil(shown);
+  const rows = RUN.steps.slice(0, n);
+  const first = Math.max(0, rows.length - 9);
+  rows.slice(first).forEach((s, i) => {
+    const y = 350 + i * 160;
+    text(s.at, 100, y, 34, DIM, MONO, 'left', 400);
+    text(s.tool, 240, y, 36, s.ok ? LIME : MAGENTA, MONO, 'left', 700);
+    wrap(s.what, 42).slice(0, 2).forEach((l, j) => text(l, 100, y + 52 + j * 40, 33, PAPER, MONO, 'left', 400));
+  });
+  box(100, 1870, 880, 18, 9, '#2a2540');
+  box(100, 1870, 880 * clamp(t / 4.5), 18, 9, MAGENTA);
+}
+
+function play(t) {
+  x.fillStyle = INK;
+  x.fillRect(0, 0, 1080, 1920);
+  game(t, 0, 260, 1080);
+  banner('THE FINISHED GAME', `${RUN.lines} lines · one HTML file · autoplay demo`);
+}
+
+function cta(t) {
+  play(10.5 + t);
+  const k = ease(t / 0.4);
+  box(60, 1560 + (1 - k) * 400, 960, 300, 44, MAGENTA);
+  text('COME BUILD ON', 540, 1650 + (1 - k) * 400, 78, PAPER);
+  text('make.fun', 540, 1770 + (1 - k) * 400, 118, INK);
+}
+
+window.render = function render(t) {
+  if (t < 2.6) hook(t);
+  else if (t < 7.6) prompt(t - 2.6);
+  else if (t < 12.4) working(t - 7.6);
+  else if (t < 22.9) play(t - 12.4);
+  else cta(t - 22.9);
+  return true;
+};
+</script>
+</html>
