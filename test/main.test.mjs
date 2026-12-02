@@ -30,6 +30,14 @@ test('copies POST.json unchanged, prints nothing, and repeats the same bytes', (
   }
 });
 
+test('refuses a POST.json that still holds the starter placeholder, before the gate would', () => {
+  const bot = mkdtempSync(join(tmpdir(), 'bot-'));
+  writeFileSync(join(bot, 'POST.json'), '{"url": "https://x.com/<handle>/status/<id>"}\n');
+  const { r } = run(bot);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not an X post address/);
+});
+
 test('fails with a message when POST.json is missing', () => {
   const { r } = run(mkdtempSync(join(tmpdir(), 'bot-')));
   assert.equal(r.status, 1);
